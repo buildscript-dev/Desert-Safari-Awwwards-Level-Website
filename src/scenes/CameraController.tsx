@@ -39,12 +39,19 @@ export function CameraController() {
 
     // Mouse parallax — position drift plus a subtle look-around so the
     // world responds to the cursor everywhere, not just at the edges.
-    const mx = SCROLL.mouse.x * 1.4;
-    const my = SCROLL.mouse.y * 0.7;
+    // In cinematic autopilot there is no cursor: a slow autonomous gaze
+    // wanders instead, like a camera operator breathing behind the lens.
+    const tt = state.clock.elapsedTime;
+    const autoX = Math.sin(tt * 0.10) * 0.6 + Math.sin(tt * 0.041 + 1.3) * 0.4;
+    const autoY = Math.sin(tt * 0.073 + 0.7) * 0.35;
+    const srcX = SCROLL.auto ? autoX : SCROLL.mouse.x;
+    const srcY = SCROLL.auto ? autoY : SCROLL.mouse.y;
+    const mx = srcX * 1.4;
+    const my = srcY * 0.7;
     pos.x += mx;
     pos.y += my;
-    look.x += SCROLL.mouse.x * 2.5;
-    look.y += SCROLL.mouse.y * 1.2;
+    look.x += srcX * 2.5;
+    look.y += srcY * 1.2;
 
     // Deterministic handheld drift everywhere — a locked-off tripod reads
     // as a still render, two incommensurate sines read as a drone hovering.

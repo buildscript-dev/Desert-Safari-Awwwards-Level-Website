@@ -130,10 +130,12 @@ export function AudioController() {
         padARef.current?.frequency.setTargetAtTime(root / 2, ctx.currentTime, 1.2);
         padBRef.current?.frequency.setTargetAtTime((root / 2) * 1.5, ctx.currentTime, 1.2);
 
-        // Wind follows scene wind.
+        // Wind follows scene wind, plus a rush from travel speed — moving
+        // fast through air should sound like it.
         const wind = cur.windSpeed ?? 0.4;
-        windGainRef.current?.gain.setTargetAtTime(0.02 + wind * 0.09, ctx.currentTime, 1.5);
-        windFilterRef.current?.frequency.setTargetAtTime(400 + wind * 700, ctx.currentTime, 1.5);
+        const rush = Math.min(1, Math.abs(SCROLL.velocity) * 0.25);
+        windGainRef.current?.gain.setTargetAtTime(0.02 + wind * 0.09 + rush * 0.06, ctx.currentTime, rush > 0.05 ? 0.3 : 1.5);
+        windFilterRef.current?.frequency.setTargetAtTime(400 + wind * 700 + rush * 500, ctx.currentTime, 1.5);
 
         // Melody: a lazy random walk on the hijaz scale. Night plays sparser.
         if (!AUDIO.muted && ctx.currentTime >= nextNoteAt.current && melodyBusRef.current) {

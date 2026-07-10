@@ -49,7 +49,7 @@ export function SceneText() {
           >
             {/* Chapter tag — tracking expands as it fades in */}
             <motion.div
-              className="text-amber-200/80 text-xs uppercase mb-4 font-mono"
+              className="text-amber-200/80 text-xs uppercase mb-4 font-mono [text-shadow:0_1px_8px_rgba(20,10,0,0.6)]"
               initial={{ opacity: 0, letterSpacing: '0.15em' }}
               animate={{ opacity: 1, letterSpacing: '0.45em' }}
               transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
@@ -82,7 +82,7 @@ export function SceneText() {
               transition={{ delay: 0.3 + chars.length * 0.012, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             />
             <motion.p
-              className="text-amber-100/85 text-lg md:text-xl font-display italic"
+              className="text-amber-100/85 text-lg md:text-xl font-display italic [text-shadow:0_1px_14px_rgba(20,10,0,0.55)]"
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4 + chars.length * 0.012, duration: 0.6, ease: 'easeOut' }}
@@ -90,7 +90,7 @@ export function SceneText() {
               {scene.text.sub}
             </motion.p>
             <motion.p
-              className="text-white/70 mt-4 text-base md:text-lg font-sans max-w-xl leading-relaxed"
+              className="text-white/75 mt-4 text-base md:text-lg font-sans max-w-xl leading-relaxed [text-shadow:0_1px_14px_rgba(20,10,0,0.6)]"
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.55 + chars.length * 0.012, duration: 0.7, ease: 'easeOut' }}
