@@ -38,10 +38,18 @@ export function useScrollWiring() {
       },
     });
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return; // touch handled below, x-only
       SCROLL.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       SCROLL.mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
     };
     window.addEventListener('pointermove', onMove);
+    // Touch parallax: horizontal thumb position steers the look-around.
+    // Vertical stays with the scroll gesture — fighting it reads as jitter.
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) SCROLL.mouse.x = (t.clientX / window.innerWidth) * 2 - 1;
+    };
+    window.addEventListener('touchmove', onTouch, { passive: true });
 
     // Autopilot loop. Deliberately NOT listening to 'scroll' — our own
     // scrollTo would count as input and cancel the ride.
@@ -76,6 +84,7 @@ export function useScrollWiring() {
     return () => {
       trigger.kill();
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('touchmove', onTouch);
       inputEvents.forEach(ev => window.removeEventListener(ev, poke));
       cancelAnimationFrame(raf);
     };

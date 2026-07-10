@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { World } from '@/scenes/World';
+import dynamic from 'next/dynamic';
+// Split three.js + the whole scene into an async chunk — the loading veil
+// paints from the small initial bundle while the world streams in.
+const World = dynamic(() => import('@/scenes/World').then(m => m.World), { ssr: false });
 import { SceneText } from '@/scenes/SceneText';
 import { HUD } from '@/scenes/HUD';
 import { useScrollWiring } from '@/scenes/ScrollTimeline';
