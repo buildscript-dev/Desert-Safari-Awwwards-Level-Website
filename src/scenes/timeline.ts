@@ -106,8 +106,8 @@ export const SCENES: SceneConfig[] = [
   {
     id: 'overlook', title: 'Overlook', subtitle: 'Chapter V — The Vast View', start: 0.64, end: 0.78,
     camera: [
-      { pos: [0, 18, -250], look: [0, 6, -300], fov: 58, roll: 0 },
-      { pos: [0, 40, -260], look: [0, 0, -340], fov: 65, roll: 0 },
+      { pos: [0, 22, -250], look: [0, 16, -320], fov: 58, roll: 0 },
+      { pos: [0, 42, -260], look: [0, 10, -380], fov: 65, roll: 0 },
     ],
     sunColor: '#fff0c4', sunIntensity: 1.9, sunPos: [60, 60, -200],
     fogColor: '#c4a578', fogNear: 90, fogFar: 520, ambient: 0.58,
@@ -123,7 +123,7 @@ export const SCENES: SceneConfig[] = [
   {
     id: 'golden', title: 'Golden Hour', subtitle: 'Chapter VI — The Last Light', start: 0.78, end: 0.9,
     camera: [
-      { pos: [0, 40, -260], look: [0, 0, -340], fov: 65, roll: 0 },
+      { pos: [0, 42, -260], look: [0, 10, -380], fov: 65, roll: 0 },
       { pos: [20, 20, -310], look: [0, 12, -360], fov: 42, roll: 0.05 },
     ],
     sunColor: '#ff7a3a', sunIntensity: 2.4, sunPos: [80, 8, -300],

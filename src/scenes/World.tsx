@@ -22,18 +22,21 @@ import { PostFX } from './PostFX';
 import { sampleScenes, sceneBlend, lerp } from './timeline';
 import { SCROLL } from './ScrollTimeline';
 
+const _fogA = new Color();
+const _fogB = new Color();
+
 function SceneRig() {
   const { scene } = useThree();
   useFrame(() => {
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
-    const fogColor = new Color(cur.fogColor).lerp(new Color(next.fogColor), k);
+    _fogA.set(cur.fogColor).lerp(_fogB.set(next.fogColor), k);
     if (scene.fog) {
-      scene.fog.color.copy(fogColor);
+      scene.fog.color.copy(_fogA);
       (scene.fog as any).near = lerp(cur.fogNear, next.fogNear, k);
       (scene.fog as any).far = lerp(cur.fogFar, next.fogFar, k);
     } else {
-      scene.fog = new Fog(fogColor.getHex(), cur.fogNear, cur.fogFar);
+      scene.fog = new Fog(_fogA.getHex(), cur.fogNear, cur.fogFar);
     }
   });
   return null;
@@ -44,7 +47,8 @@ export function World() {
     <Canvas
       shadows
       dpr={[1, 1.5]}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      // MSAA is wasted under EffectComposer (it renders offscreen) — skip it.
+      gl={{ antialias: false, powerPreference: 'high-performance' }}
       camera={{ position: [0, 8, 60], fov: 55, near: 0.1, far: 1000 }}
       onCreated={({ gl }) => {
         gl.toneMapping = ACESFilmicToneMapping;

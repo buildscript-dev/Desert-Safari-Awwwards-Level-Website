@@ -32,19 +32,35 @@ const FACTS: Record<string, { temp: string; wind: string; place: string }> = {
 
 export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAuth, onOpenBooking }: HUDProps) {
   useStoreTick();
-  const [p, setP] = useState(0);
+  // Continuous values (bar scale, percent, hint text) update via refs so the
+  // whole HUD doesn't re-render 60×/sec; React state only flips on discrete
+  // changes (chapter index, start/late thresholds).
+  const barRef = useRef<HTMLDivElement>(null);
+  const pctRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
+  const [ui, setUi] = useState({ idx: 0, atStart: true, late: false });
   const [muted, setMuted] = useState(AUDIO.muted);
   useEffect(() => {
     let raf = 0;
-    const loop = () => { setP(SCROLL.progress); raf = requestAnimationFrame(loop); };
+    const loop = () => {
+      const p = SCROLL.progress;
+      if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
+      if (pctRef.current) pctRef.current.textContent = Math.round(p * 100).toString().padStart(2, '0') + '%';
+      if (hintRef.current) hintRef.current.textContent = SCROLL.auto ? '▶ cinematic — scroll to take over' : 'scroll ↓';
+      const idx = sampleScenes(p).idx;
+      const atStart = p < 0.03;
+      const late = p > 0.72;
+      setUi(u => (u.idx !== idx || u.atStart !== atStart || u.late !== late) ? { idx, atStart, late } : u);
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
 
   const user = currentUser();
   const favCount = getFavs().length;
-  const cur = sampleScenes(p).cur;
-  const curIdx = SCENES.findIndex(s => s.id === cur.id);
+  const cur = SCENES[ui.idx];
+  const curIdx = ui.idx;
 
   return (
     <>
@@ -53,8 +69,9 @@ export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAut
       {/* Scroll progress — thin gradient line across the very top */}
       <div className="fixed top-0 left-0 right-0 z-40 h-[2px] pointer-events-none">
         <div
+          ref={barRef}
           className="h-full bg-gradient-to-r from-amber-500 via-amber-300 to-amber-500 shadow-[0_0_8px_rgba(255,180,80,0.7)]"
-          style={{ transform: `scaleX(${p})`, transformOrigin: 'left' }}
+          style={{ transform: 'scaleX(0)', transformOrigin: 'left' }}
         />
       </div>
 
@@ -119,13 +136,13 @@ export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAut
       </div>
 
       {/* Progress percent */}
-      <div className="fixed bottom-6 left-6 z-30 text-white/60 font-mono text-xs">
-        {Math.round(p * 100).toString().padStart(2, '0')}%
+      <div ref={pctRef} className="fixed bottom-6 left-6 z-30 text-white/60 font-mono text-xs">
+        00%
       </div>
 
       {/* Begin Journey CTA — only at the very start */}
       <AnimatePresence>
-        {p < 0.03 && (
+        {ui.atStart && (
           <motion.div
             className="fixed bottom-10 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-3"
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
@@ -161,7 +178,7 @@ export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAut
 
       {/* Late-journey call to action — the site sells the real trip */}
       <AnimatePresence>
-        {p > 0.72 && (
+        {ui.late && (
           <motion.button
             onClick={onOpenBooking}
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
@@ -173,7 +190,7 @@ export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAut
         )}
       </AnimatePresence>
 
-      <div className="fixed bottom-6 right-6 z-30 text-white/40 font-mono text-xs">
+      <div ref={hintRef} className="fixed bottom-6 right-6 z-30 text-white/40 font-mono text-xs">
         scroll ↓
       </div>
     </>

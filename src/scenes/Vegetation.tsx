@@ -100,8 +100,13 @@ export function Vegetation() {
   // never floating, never buried. Re-snapped each frame because dune
   // strength blends between chapters and the surface moves with it.
   const snapDummy = useMemo(() => new Object3D(), []);
+  const lastDune = useRef(-1);
   useFrame(() => {
     const dune = currentDune(SCROLL.progress);
+    // Dune strength only moves while chapters blend — skip the 210-matrix
+    // recompute + GPU upload on every other frame.
+    if (Math.abs(dune - lastDune.current) < 0.0015) return;
+    lastDune.current = dune;
     const snap = (ref: InstancedMesh | null, items: typeof cacti, sink: number) => {
       if (!ref) return;
       items.forEach((it, i) => {

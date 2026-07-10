@@ -14,6 +14,7 @@ const _look = new Vector3();
 export function CameraController() {
   const { camera } = useThree();
   const lookSmoothed = useRef(new Vector3(0, 6, -10));
+  const velSmoothed = useRef(0);
 
   useFrame((state, dt) => {
     const p = SCROLL.progress;
@@ -45,12 +46,22 @@ export function CameraController() {
     look.x += SCROLL.mouse.x * 2.5;
     look.y += SCROLL.mouse.y * 1.2;
 
-    // Gentle deterministic sway on the road — random jitter read as flicker.
+    // Deterministic handheld drift everywhere — a locked-off tripod reads
+    // as a still render, two incommensurate sines read as a drone hovering.
+    const t = state.clock.elapsedTime;
+    pos.x += Math.sin(t * 0.9 + 2.0) * 0.05;
+    pos.y += Math.sin(t * 1.13) * 0.04;
+    look.y += Math.sin(t * 0.77 + 1.0) * 0.03;
+    // Stronger sway on the road — random jitter read as flicker.
     if (cur.id === 'road') {
-      const t = state.clock.elapsedTime;
       pos.x += Math.sin(t * 1.8) * 0.12;
       pos.y += Math.sin(t * 2.3 + 1.7) * 0.08;
     }
+
+    // Speed kick: fast scrolling widens the FOV slightly — motion feel
+    // without motion blur. Smoothed so flicks don't pump the lens.
+    velSmoothed.current += (Math.min(5, Math.abs(SCROLL.velocity)) - velSmoothed.current) * Math.min(1, dt * 3);
+    fov += velSmoothed.current * 1.2;
 
     // Never sink into the dunes — clamp above the (worst-case) sand height.
     pos.y = Math.max(pos.y, terrainHeight(pos.x, pos.z) + 3);

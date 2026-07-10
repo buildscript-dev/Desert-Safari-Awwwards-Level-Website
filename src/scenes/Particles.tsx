@@ -22,7 +22,9 @@ const vertexShader = /* glsl */`
     p += uWind * uSpeed * (uTime + phase * 100.0);
     p.x += sin(uTime * 0.5 + phase * 6.28) * 0.6;
     p.y += cos(uTime * 0.3 + phase * 6.28) * 0.3;
-    p.y = mod(p.y + 30.0, 60.0) - 30.0;
+    // Wrap dust between just under the dune tops and the sky — half the
+    // old range was buried below the terrain, rendered and never seen.
+    p.y = mod(p.y + 8.0, 52.0) - 8.0;
     p.x = mod(p.x + 80.0, 160.0) - 80.0;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;

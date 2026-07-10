@@ -11,7 +11,14 @@ export const SCROLL = {
   velocity: 0,
   mouse: { x: 0, y: 0 },
   loaded: false,
+  auto: false,
 };
+
+// Cinematic autopilot: after IDLE_AFTER seconds without input the journey
+// plays itself — one full sunrise-to-night pass every LOOP_SECONDS (14 min),
+// then loops back to dawn. Any scroll/touch/key hands control back instantly.
+const LOOP_SECONDS = 840;
+const IDLE_AFTER = 5;
 
 export function useScrollWiring() {
   useEffect(() => {
@@ -30,10 +37,33 @@ export function useScrollWiring() {
       SCROLL.mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
     };
     window.addEventListener('pointermove', onMove);
+
+    // Autopilot loop. Deliberately NOT listening to 'scroll' — our own
+    // scrollTo would count as input and cancel the ride.
+    let lastInput = performance.now();
+    let last = performance.now();
+    const poke = () => { lastInput = performance.now(); SCROLL.auto = false; };
+    const inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    inputEvents.forEach(ev => window.addEventListener(ev, poke, { passive: true }));
+    let raf = requestAnimationFrame(function step(now: number) {
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      if ((now - lastInput) / 1000 > IDLE_AFTER) {
+        SCROLL.auto = true;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const next = window.scrollY + (max / LOOP_SECONDS) * dt;
+        // Wrap at the end — the 0.6s scrub reads as a quick rewind to dawn.
+        window.scrollTo(0, next >= max - 1 ? 0 : next);
+      }
+      raf = requestAnimationFrame(step);
+    });
+
     SCROLL.loaded = true;
     return () => {
       trigger.kill();
       window.removeEventListener('pointermove', onMove);
+      inputEvents.forEach(ev => window.removeEventListener(ev, poke));
+      cancelAnimationFrame(raf);
     };
   }, []);
 }

@@ -2,7 +2,7 @@
 'use client';
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ShaderMaterial, Color, BackSide, SphereGeometry } from 'three';
+import { ShaderMaterial, Color, BackSide, SphereGeometry, Vector3 } from 'three';
 import { sampleScenes, sceneBlend } from './timeline';
 import { SCROLL } from './ScrollTimeline';
 
@@ -105,6 +105,13 @@ const skyClouds = (id: string) => {
   return 0.12;
 };
 
+// Palettes are static per scene — build them ONCE, not 60×/sec.
+const PAL: Record<string, { top: Color; horz: Color; bot: Color; clouds: number }> = {};
+for (const id of ['sunrise', 'dunes', 'road', 'canyon', 'overlook', 'golden', 'night']) {
+  PAL[id] = { top: skyTop(id), horz: skyHorz(id), bot: skyBot(id), clouds: skyClouds(id) };
+}
+const _sun = new Color();
+
 export function Sky() {
   const mat = useMemo(() => new ShaderMaterial({
     vertexShader: vertex,
@@ -116,7 +123,7 @@ export function Sky() {
       uTop: { value: new Color('#8aa8dd') },
       uHorizon: { value: new Color('#ffc78a') },
       uBottom: { value: new Color('#9c7a54') },
-      uSunDir: { value: [0.5, 0.2, 0.4] },
+      uSunDir: { value: new Vector3(0.5, 0.2, 0.4) },
       uSunColor: { value: new Color('#ffd9a0') },
       uSunSize: { value: 0.055 },
       uStars: { value: 0 },
@@ -128,19 +135,19 @@ export function Sky() {
   useFrame((state) => {
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
-    const blend = (a: Color, b: Color) => a.clone().lerp(b, k);
+    const a = PAL[cur.id], b = PAL[next.id];
     mat.uniforms.uTime.value = state.clock.elapsedTime;
-    mat.uniforms.uTop.value.copy(blend(skyTop(cur.id), skyTop(next.id)));
-    mat.uniforms.uHorizon.value.copy(blend(skyHorz(cur.id), skyHorz(next.id)));
-    mat.uniforms.uBottom.value.copy(blend(skyBot(cur.id), skyBot(next.id)));
-    mat.uniforms.uSunDir.value = [
+    mat.uniforms.uTop.value.copy(a.top).lerp(b.top, k);
+    mat.uniforms.uHorizon.value.copy(a.horz).lerp(b.horz, k);
+    mat.uniforms.uBottom.value.copy(a.bot).lerp(b.bot, k);
+    mat.uniforms.uSunDir.value.set(
       cur.sunPos[0] + (next.sunPos[0] - cur.sunPos[0]) * k,
       cur.sunPos[1] + (next.sunPos[1] - cur.sunPos[1]) * k,
       cur.sunPos[2] + (next.sunPos[2] - cur.sunPos[2]) * k,
-    ];
-    mat.uniforms.uSunColor.value.copy(blend(new Color(cur.sunColor), new Color(next.sunColor)));
+    );
+    mat.uniforms.uSunColor.value.copy(_sun.set(cur.sunColor)).lerp(_sun.set(next.sunColor), k);
     mat.uniforms.uStars.value = (cur.id === 'night' ? 1 : 0) * (1 - k) + (next.id === 'night' ? 1 : 0) * k;
-    mat.uniforms.uClouds.value = skyClouds(cur.id) * (1 - k) + skyClouds(next.id) * k;
+    mat.uniforms.uClouds.value = a.clouds * (1 - k) + b.clouds * k;
   });
 
   return <mesh geometry={geo} material={mat} renderOrder={-1} />;

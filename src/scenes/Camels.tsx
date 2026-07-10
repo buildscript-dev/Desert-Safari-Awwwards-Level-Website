@@ -6,7 +6,7 @@
 'use client';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Group, MeshStandardMaterial } from 'three';
+import { Group, Mesh, MeshStandardMaterial } from 'three';
 import { terrainHeight, currentDune } from '@/lib/terrain';
 import { sampleScenes } from './timeline';
 import { SCROLL } from './ScrollTimeline';
@@ -23,6 +23,8 @@ const COATS = ['#a97e50', '#b58a5a', '#9c744a', '#c09668', '#a3794e'];
 function Camel({ index }: { index: number }) {
   const root = useRef<Group>(null!);
   const legs = useRef<Group[]>([]);
+  const neck = useRef<Group>(null!);
+  const tail = useRef<Mesh>(null!);
   const phase = index * 1.7;
   const size = 1.35 + (index % 3) * 0.12;
 
@@ -50,6 +52,13 @@ function Camel({ index }: { index: number }) {
       const pair = i < 2 ? 1 : -1;
       leg.rotation.x = Math.sin(t * 2.6 + phase + (side * pair > 0 ? 0 : Math.PI)) * 0.38;
     });
+    // Neck nods with the stride, head scans the horizon now and then;
+    // tail swats lazily off-beat. Rigid necks read as toys.
+    if (neck.current) {
+      neck.current.rotation.x = Math.sin(t * 2.6 + phase + 0.8) * 0.05;
+      neck.current.rotation.y = Math.sin(t * 0.23 + phase * 2.1) * 0.18;
+    }
+    if (tail.current) tail.current.rotation.z = Math.sin(t * 1.1 + phase) * 0.22;
   });
 
   return (
@@ -62,15 +71,16 @@ function Camel({ index }: { index: number }) {
       <mesh material={mat} position={[0, 3.15, -0.1]} scale={[0.32, 0.3, 0.45]}>
         <sphereGeometry args={[1, 10, 8]} />
       </mesh>
-      {/* neck: lower segment slopes forward-down, upper rises vertical (S curve) */}
-      <mesh material={mat} position={[0, 2.85, 1.05]} rotation={[0.85, 0, 0]}>
+      {/* neck + head pivot together from the chest so the whole assembly nods */}
+      <group ref={neck} position={[0, 2.5, 0.9]}>
+      <mesh material={mat} position={[0, 0.35, 0.15]} rotation={[0.85, 0, 0]}>
         <cylinderGeometry args={[0.14, 0.2, 1.1, 8]} />
       </mesh>
-      <mesh material={mat} position={[0, 3.55, 1.45]} rotation={[0.12, 0, 0]}>
+      <mesh material={mat} position={[0, 1.05, 0.55]} rotation={[0.12, 0, 0]}>
         <cylinderGeometry args={[0.11, 0.14, 1.15, 8]} />
       </mesh>
       {/* small head, forward-pointing muzzle, tiny ears */}
-      <group position={[0, 4.15, 1.55]}>
+      <group position={[0, 1.65, 0.65]}>
         <mesh material={mat} scale={[0.14, 0.15, 0.3]}>
           <sphereGeometry args={[1, 10, 8]} />
         </mesh>
@@ -84,8 +94,9 @@ function Camel({ index }: { index: number }) {
           <coneGeometry args={[0.035, 0.12, 5]} />
         </mesh>
       </group>
+      </group>
       {/* tail hanging off the rear */}
-      <mesh material={darkMat} position={[0, 2.35, -1.15]} rotation={[0.25, 0, 0]}>
+      <mesh ref={tail} material={darkMat} position={[0, 2.35, -1.15]} rotation={[0.25, 0, 0]}>
         <cylinderGeometry args={[0.03, 0.05, 0.9, 6]} />
       </mesh>
       {/* legs: tall and thin with knee taper, dark socks */}
