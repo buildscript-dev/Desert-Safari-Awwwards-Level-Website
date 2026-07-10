@@ -51,6 +51,8 @@ export function Birds() {
     const k = sceneBlend(local);
     // Fade out into the night instead of blinking off at the boundary.
     const vis = lerp(cur.id !== 'night' ? 1 : 0, next.id !== 'night' ? 1 : 0, k);
+    ref.current.visible = vis > 0.02;
+    if (!ref.current.visible) return; // no matrix churn for invisible birds
     let i = 0;
     for (const f of flocks) {
       const perFlock = COUNT / FLOCKS;

@@ -1,8 +1,8 @@
 // Master scene — composes all systems. Three.js Canvas root.
 'use client';
 import { Canvas } from '@react-three/fiber';
-import { Preload } from '@react-three/drei';
-import { Suspense } from 'react';
+import { Preload, PerformanceMonitor } from '@react-three/drei';
+import { Suspense, useState } from 'react';
 import { ACESFilmicToneMapping, SRGBColorSpace, Fog, Color } from 'three';
 import { useThree, useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
@@ -43,10 +43,13 @@ function SceneRig() {
 }
 
 export function World() {
+  // Resolution scales with the GPU: weak cards drop to 1× and keep the
+  // frame rate; strong ones climb back to 1.5×.
+  const [dpr, setDpr] = useState<number | [number, number]>([1, 1.5]);
   return (
     <Canvas
       shadows
-      dpr={[1, 1.5]}
+      dpr={dpr}
       // MSAA is wasted under EffectComposer (it renders offscreen) — skip it.
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       camera={{ position: [0, 8, 60], fov: 55, near: 0.1, far: 1000 }}
@@ -56,6 +59,7 @@ export function World() {
         gl.outputColorSpace = SRGBColorSpace;
       }}
     >
+      <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr([1, 1.5])} />
       <Suspense fallback={null}>
         <SceneRig />
         <CameraController />

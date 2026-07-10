@@ -5,7 +5,8 @@
 // hazy ranges seen from the overlook. No opacity tricks — scene fog reveals
 // the rock naturally as you approach, so it never "pops in".
 'use client';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { DoubleSide, Mesh, MeshStandardMaterial, Group } from 'three';
 
@@ -51,6 +52,12 @@ export function MountainArch() {
     right.position.set(36, -4, 0);
     right.rotation.z = 0.22;
 
+    g.add(left, right);
+    return g;
+  }, [scene]);
+
+  const ridges = useMemo(() => {
+    const g = new Group();
     for (const [x, wz, s, ry] of RIDGES) {
       const r = scene.clone(true);
       r.scale.setScalar(s);
@@ -58,14 +65,22 @@ export function MountainArch() {
       r.rotation.y = ry;
       g.add(r);
     }
-
-    g.add(left, right);
     return g;
   }, [scene]);
+
+  // The far ranges sit at z −520…−620. From the first chapters (camera
+  // z 60…−20, fogFar ≤ 320) they are 100% inside the fog — five copies of
+  // a photogrammetry scan rendered for nothing. Cull until the camera is
+  // close enough for fog to actually reveal them.
+  const ridgeRef = useRef<Group>(null!);
+  useFrame(({ camera }) => {
+    if (ridgeRef.current) ridgeRef.current.visible = camera.position.z < -80;
+  });
 
   return (
     <group position={[ARCH.x, 0, ARCH.z]}>
       <primitive object={gate} />
+      <primitive object={ridges} ref={ridgeRef} />
       {/* Warm light kissing the inner walls of the gap */}
       <pointLight position={[0, ARCH.y, 0]} intensity={6} distance={70} color="#ffb347" />
       <pointLight position={[0, ARCH.y + 2, 10]} intensity={3} distance={45} color="#ff8a3a" />

@@ -15,6 +15,7 @@ import { SCROLL } from './ScrollTimeline';
 // Just right of the final camera's gaze ([0,11,-330] → [0,7,-360]).
 const FIRE = { x: 6, z: -352 };
 const EMBERS = 50;
+const SMOKE = 36;
 
 export function Campfire() {
   const root = useRef<Group>(null!);
@@ -73,12 +74,61 @@ export function Campfire() {
       }`,
   }), []);
 
+  // Smoke — a fire without smoke reads instantly as fake. Soft grey puffs
+  // rise, widen, thin out, and lean downwind as they age.
+  const smokeGeo = useMemo(() => {
+    const g = new BufferGeometry();
+    const p = new Float32Array(SMOKE * 3);
+    const phase = new Float32Array(SMOKE);
+    for (let i = 0; i < SMOKE; i++) {
+      p[i * 3] = (Math.random() - 0.5) * 0.3;
+      p[i * 3 + 1] = 0;
+      p[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
+      phase[i] = Math.random();
+    }
+    g.setAttribute('position', new BufferAttribute(p, 3));
+    g.setAttribute('phase', new BufferAttribute(phase, 1));
+    return g;
+  }, []);
+
+  const smokeMat = useMemo(() => new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+    vertexShader: /* glsl */`
+      attribute float phase;
+      uniform float uTime;
+      varying float vA;
+      void main(){
+        vec3 p = position;
+        float life = fract(uTime * 0.09 + phase);       // slow rise
+        p.y = life * 10.0;
+        // widen + lean downwind + gentle turbulence as it ages
+        p.x += life * life * 2.2 + sin(uTime * 0.9 + phase * 6.28) * (0.1 + life * 0.8);
+        p.z += cos(uTime * 0.7 + phase * 6.28) * (0.1 + life * 0.6);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = (2.0 + life * 11.0) * (46.0 / -mv.z);
+        // born thin, thickens, dissolves
+        vA = smoothstep(0.0, 0.15, life) * (1.0 - life) * (1.0 - life) * 0.32;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uOpacity;
+      varying float vA;
+      void main(){
+        vec2 c = gl_PointCoord - 0.5;
+        float a = smoothstep(0.5, 0.05, length(c)) * vA * uOpacity;
+        gl_FragColor = vec4(0.42, 0.43, 0.5, a);
+      }`,
+  }), []);
+
   useFrame((state) => {
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
     const on = lerp(cur.id === 'night' ? 1 : 0, next.id === 'night' ? 1 : 0, k);
     if (root.current) {
       root.current.visible = on > 0.05;
+      if (!root.current.visible) return; // camp is day-hidden most of the journey
       baseY.current = terrainHeight(FIRE.x, FIRE.z, currentDune(SCROLL.progress));
       root.current.position.y = baseY.current;
     }
@@ -90,6 +140,8 @@ export function Campfire() {
     if (flameInner.current) flameInner.current.scale.setScalar(0.55 + (flick - 0.8) * 0.5);
     emberMat.uniforms.uTime.value = t;
     emberMat.uniforms.uOpacity.value = on;
+    smokeMat.uniforms.uTime.value = t;
+    smokeMat.uniforms.uOpacity.value = on;
     // Fox is alive: slow head turns, occasional ear flicks.
     if (foxHead.current) {
       foxHead.current.rotation.y = Math.sin(t * 0.31) * 0.5 + Math.sin(t * 0.13) * 0.3;
@@ -127,6 +179,8 @@ export function Campfire() {
       <pointLight ref={light} position={[0, 1.4, 0]} distance={40} color="#ff9a3a" castShadow={false} />
       {/* Rising embers */}
       <points geometry={emberGeo} material={emberMat} position={[0, 0.7, 0]} />
+      {/* Smoke column above the flames */}
+      <points geometry={smokeGeo} material={smokeMat} position={[0, 1.6, 0]} />
 
       {/* Fennec fox — sits across the fire, firelit, watching the flames */}
       <group position={[-2.6, 0, 1.2]} rotation={[0, 1.1, 0]}>

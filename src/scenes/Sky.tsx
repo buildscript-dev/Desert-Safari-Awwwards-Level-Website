@@ -42,13 +42,23 @@ const fragment = /* glsl */`
     // Below the horizon fade softly into a lit ground-haze, never to black.
     sky = mix(uBottom, sky, smoothstep(0.42, 0.54, h));
 
-    // Sun: soft disc + wide warm halo hugging the horizon. At night the same
-    // disc is the moon — mottled with noise so it reads as maria, not a lamp.
+    // Sun: soft disc + wide warm halo hugging the horizon. At night the sun
+    // (and its light) sit behind the camera — kill the wide glow so the sky
+    // stays black, and draw an independent moon ahead instead.
     float sd = max(dot(vDir, normalize(uSunDir)), 0.0);
     float disc = smoothstep(0.9985 - uSunSize, 0.9985, sd);
     float halo = pow(sd, 24.0) * 0.5 + pow(sd, 6.0) * 0.18;
-    float mottle = 1.0 - uStars * 0.45 * fbm(vDir.xy * 60.0 + vDir.z * 30.0);
-    sky += uSunColor * (disc * 1.4 * mottle + halo);
+    halo *= mix(1.0, 0.06, uStars);
+    sky += uSunColor * (disc * mix(1.4, 0.55, uStars) + halo);
+    if (uStars > 0.0) {
+      // Moon: fixed low in the north-east of the night camera's view, with
+      // maria mottling and a tight glow kept under the bloom threshold.
+      float md = max(dot(vDir, normalize(vec3(0.36, 0.42, -1.0))), 0.0);
+      float mdisc = smoothstep(0.99955, 0.99985, md);
+      float mottle = 1.0 - 0.45 * fbm(vDir.xy * 60.0 + vDir.z * 30.0);
+      float mglow = pow(md, 300.0) * 0.35;
+      sky += vec3(0.82, 0.86, 0.95) * (mdisc * 0.6 * mottle + mglow) * uStars;
+    }
 
     // Drifting cloud banks — planar-projected FBM above the horizon,
     // lit warm on the sun side.
@@ -154,7 +164,10 @@ export function Sky() {
       cur.sunPos[2] + (next.sunPos[2] - cur.sunPos[2]) * k,
     );
     mat.uniforms.uSunColor.value.copy(_sun.set(cur.sunColor)).lerp(_sun.set(next.sunColor), k);
-    mat.uniforms.uStars.value = (cur.id === 'night' ? 1 : 0) * (1 - k) + (next.id === 'night' ? 1 : 0) * k;
+    const stars = (cur.id === 'night' ? 1 : 0) * (1 - k) + (next.id === 'night' ? 1 : 0) * k;
+    mat.uniforms.uStars.value = stars;
+    // The disc shrinks into a crisp moon as night falls.
+    mat.uniforms.uSunSize.value = 0.055 - 0.032 * stars;
     mat.uniforms.uClouds.value = a.clouds * (1 - k) + b.clouds * k;
   });
 

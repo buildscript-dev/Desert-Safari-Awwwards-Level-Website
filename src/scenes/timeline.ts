@@ -143,6 +143,8 @@ export const SCENES: SceneConfig[] = [
       { pos: [20, 20, -310], look: [0, 12, -360], fov: 42, roll: 0.05 },
       { pos: [0, 11, -330], look: [0, 7, -360], fov: 50, roll: 0 },
     ],
+    // Moonlight stays BEHIND the camera — front-lighting washes the distant
+    // ridge scans pale. The visible moon is drawn separately by the Sky.
     sunColor: '#9fb2e0', sunIntensity: 0.7, sunPos: [50, 90, -60],
     fogColor: '#0b0e1a', fogNear: 25, fogFar: 260, ambient: 0.22,
     bloom: 0.35, dof: 30,
