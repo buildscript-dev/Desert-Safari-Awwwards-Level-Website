@@ -2,8 +2,22 @@ import './globals.css';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://desert-journey.vercel.app'),
   title: 'Sirocco — Journey Through the Desert Mountains',
   description: 'A scroll-driven cinematic experience through desert canyons, dunes, and starlit valleys.',
+  openGraph: {
+    title: 'Sirocco — Journey Through the Desert Mountains',
+    description: 'Seven chapters from first light to a campfire under the stars. Scroll, or let the journey play itself.',
+    url: 'https://desert-journey.vercel.app',
+    images: ['/og.jpg'],
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Sirocco — Journey Through the Desert Mountains',
+    description: 'A cinematic 3D desert journey told through scroll.',
+    images: ['/og.jpg'],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

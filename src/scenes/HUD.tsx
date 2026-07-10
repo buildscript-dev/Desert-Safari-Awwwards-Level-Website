@@ -76,7 +76,7 @@ export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAut
       </div>
 
       {/* Brand — no box, just the mark floating over the world */}
-      <nav className="fixed top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3">
+      <nav className="fixed top-6 left-5 md:top-5 md:left-1/2 md:-translate-x-1/2 z-30 flex items-center gap-3">
         <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(255,200,120,0.8)] animate-pulse" />
         <span className="font-display italic text-white text-lg drop-shadow-[0_1px_8px_rgba(0,0,0,0.5)]">Sirocco</span>
         <span className="text-white/50 text-xs font-mono tracking-widest uppercase ml-1 hidden sm:inline drop-shadow-[0_1px_6px_rgba(0,0,0,0.6)]">Desert Journey</span>
@@ -84,10 +84,14 @@ export function HUD({ onOpenChapters, onOpenJournal, onOpenNewsletter, onOpenAut
 
       {/* Top-right controls */}
       <div className="fixed top-5 right-5 z-40 flex items-center gap-2">
-        <HudButton onClick={onOpenChapters} label="Chapters" icon={<BookOpen className="w-4 h-4" />} />
-        <HudButton onClick={onOpenJournal} label="Journal" icon={<Star className="w-4 h-4" />} badge={favCount > 0 ? String(favCount) : undefined} />
-        <HudButton onClick={onOpenNewsletter} label="Newsletter" icon={<Mail className="w-4 h-4" />} />
-        <HudButton onClick={onOpenBooking} label="Book the expedition" icon={<Ticket className="w-4 h-4" />} />
+        {/* Icon cluster collides with the centered brand on phones — mobile
+            keeps the lean cinematic view: mute + sign-in only. */}
+        <div className="hidden md:flex items-center gap-2">
+          <HudButton onClick={onOpenChapters} label="Chapters" icon={<BookOpen className="w-4 h-4" />} />
+          <HudButton onClick={onOpenJournal} label="Journal" icon={<Star className="w-4 h-4" />} badge={favCount > 0 ? String(favCount) : undefined} />
+          <HudButton onClick={onOpenNewsletter} label="Newsletter" icon={<Mail className="w-4 h-4" />} />
+          <HudButton onClick={onOpenBooking} label="Book the expedition" icon={<Ticket className="w-4 h-4" />} />
+        </div>
         <HudButton
           onClick={() => { toggleAudioMuted(); setMuted(AUDIO.muted); }}
           label={muted ? 'Unmute' : 'Mute'}
