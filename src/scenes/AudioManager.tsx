@@ -37,6 +37,7 @@ export function AudioController() {
   const nextNoteAt = useRef(0);
   const stepRef = useRef(3);
   const nextCrackleAt = useRef(0);
+  const nextChirpAt = useRef(0);
   const noiseBufRef = useRef<AudioBuffer | null>(null);
 
   const start = () => {
@@ -156,6 +157,27 @@ export function AudioController() {
           const freq = root * Math.pow(2, HIJAZ[step] / 12);
           pluck(ctx, melodyBusRef.current, freq, 0.10 + Math.random() * 0.05);
           nextNoteAt.current = ctx.currentTime + (1.4 + Math.random() * 2.2) * sparse;
+        }
+
+        // Dawn chorus: sparse two-note bird chirps while the sun rises —
+        // the chapter is literally scored "dawn_chorus" and had no birds.
+        if (!AUDIO.muted && cur.id === 'sunrise' && ctx.currentTime >= nextChirpAt.current) {
+          const t0 = ctx.currentTime;
+          for (let n = 0; n < 2; n++) {
+            const at = t0 + n * (0.13 + Math.random() * 0.06);
+            const o = ctx.createOscillator();
+            o.type = 'sine';
+            const f0 = 2400 + Math.random() * 900;
+            o.frequency.setValueAtTime(f0, at);
+            o.frequency.exponentialRampToValueAtTime(f0 * 0.72, at + 0.11);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0, at);
+            g.gain.linearRampToValueAtTime(0.022 + Math.random() * 0.012, at + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0004, at + 0.13);
+            o.connect(g); g.connect(master);
+            o.start(at); o.stop(at + 0.16);
+          }
+          nextChirpAt.current = t0 + 1.2 + Math.random() * 3.6;
         }
 
         // Fire crackle at the night camp: short bright noise pops in

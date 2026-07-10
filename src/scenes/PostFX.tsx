@@ -44,14 +44,27 @@ const shimmerAmt = (id: string) => {
   return 0; // night
 };
 
+// Vignette per mood: open over bright sand seas, tight around the night
+// camp and inside the gate — the frame breathes with the story.
+const vigAmt = (id: string) => {
+  if (id === 'dunes') return 0.34;
+  if (id === 'overlook') return 0.36;
+  if (id === 'canyon') return 0.5;
+  if (id === 'golden') return 0.46;
+  if (id === 'night') return 0.54;
+  return 0.42;
+};
+
 export function PostFX() {
   const bloomRef = useRef<any>(null);
+  const vigRef = useRef<any>(null);
   const shimmer = useMemo(() => new HeatShimmerEffect(), []);
 
   useFrame((state) => {
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
     if (bloomRef.current) bloomRef.current.intensity = lerp(cur.bloom, next.bloom, k);
+    if (vigRef.current) vigRef.current.darkness = lerp(vigAmt(cur.id), vigAmt(next.id), k);
     shimmer.uniforms.get('uTime')!.value = state.clock.elapsedTime;
     shimmer.uniforms.get('uAmount')!.value = lerp(shimmerAmt(cur.id), shimmerAmt(next.id), k);
   });
@@ -60,7 +73,7 @@ export function PostFX() {
     <EffectComposer multisampling={0}>
       <Bloom ref={bloomRef} intensity={0.7} luminanceThreshold={0.8} luminanceSmoothing={0.25} mipmapBlur kernelSize={KernelSize.MEDIUM} />
       <primitive object={shimmer} />
-      <Vignette eskil={false} offset={0.15} darkness={0.42} />
+      <Vignette ref={vigRef} eskil={false} offset={0.15} darkness={0.42} />
     </EffectComposer>
   );
 }

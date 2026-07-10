@@ -43,12 +43,27 @@ function SceneRig() {
   return null;
 }
 
+// Shown when WebGL context creation fails (ancient GPU, blocked, crashed) —
+// a black screen with no explanation is the worst possible fallback.
+function WebGLFallback() {
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center bg-[#14100b] text-center px-8">
+      <div className="font-display italic text-3xl text-white mb-2">Sirocco</div>
+      <p className="text-white/60 text-sm max-w-sm">
+        This journey needs WebGL, which your browser or device has disabled.
+        Try a modern browser with hardware acceleration turned on.
+      </p>
+    </div>
+  );
+}
+
 export function World() {
   // Resolution scales with the GPU: weak cards drop to 1× and keep the
   // frame rate; strong ones climb back to 1.5×.
   const [dpr, setDpr] = useState<number | [number, number]>([1, 1.5]);
   return (
     <Canvas
+      fallback={<WebGLFallback />}
       shadows="soft"
       dpr={dpr}
       // MSAA is wasted under EffectComposer (it renders offscreen) — skip it.
