@@ -2,9 +2,10 @@
 'use client';
 import { useMemo } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { Color, PlaneGeometry, ShaderMaterial, DoubleSide, UniformsUtils, UniformsLib, Vector3, TextureLoader, RepeatWrapping, SRGBColorSpace } from 'three';
+import { Color, PlaneGeometry, ShaderMaterial, FrontSide, UniformsUtils, UniformsLib, Vector3, TextureLoader, RepeatWrapping, SRGBColorSpace } from 'three';
 import { sampleScenes, sceneBlend, lerp } from './timeline';
 import { SCROLL } from './ScrollTimeline';
+import { skyClouds } from './Sky';
 
 // Height function shared by position + analytic normal (finite differences).
 const heightGLSL = /* glsl */`
@@ -39,6 +40,7 @@ const vertexShader = /* glsl */`
   varying vec2 vUv;
   varying float vH;
   varying vec3 vNormalW;
+  varying vec3 vWorldPos;
   void main() {
     vUv = uv;
     vec3 p = position;
@@ -52,6 +54,7 @@ const vertexShader = /* glsl */`
     vec3 nLocal = normalize(vec3(-(hx - h) / e, -(hy - h) / e, 1.0));
     vNormalW = normalize(mat3(modelMatrix) * nLocal);
     vec4 worldPos = modelMatrix * vec4(p, 1.0);
+    vWorldPos = worldPos.xyz;
     vec4 mvPosition = viewMatrix * worldPos;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -62,13 +65,27 @@ const fragmentShader = /* glsl */`
   varying vec2 vUv;
   varying float vH;
   varying vec3 vNormalW;
+  varying vec3 vWorldPos;
   uniform vec3 uColorA;
   uniform vec3 uColorB;
   uniform vec3 uColorShadow;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform float uTimeF;
+  uniform float uCloudShadow;
   uniform sampler2D uSandMap;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise2(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1,0)), u.x),
+               mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), u.x), u.y);
+  }
+  float fbm(vec2 p){
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { s += a * noise2(p); a *= 0.5; p *= 2.15; }
+    return s;
+  }
   void main() {
     float t = clamp((vH + 6.0) / 26.0, 0.0, 1.0);
     vec3 base = mix(uColorShadow, uColorA, t);
@@ -83,6 +100,15 @@ const fragmentShader = /* glsl */`
     float diff = max(dot(n, normalize(uSunDir)), 0.0);
     base *= 0.48 + 0.65 * diff;
     base += uSunColor * pow(diff, 3.0) * 0.14;
+    // Cloud shadows crawling over the dunes — same sky, seen from below.
+    float cl = fbm(vWorldPos.xz * 0.008 + vec2(uTimeF * 0.01, 0.0));
+    base *= 1.0 - smoothstep(0.5, 0.78, cl) * 0.22 * uCloudShadow;
+    // Sand glints: sparse micro-facets catch the sun at glancing view angles
+    // and wink as the camera moves. Real sand glitters; flat albedo doesn't.
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 Hv = normalize(V + normalize(uSunDir));
+    float facet = step(0.9965, hash(floor(vWorldPos.xz * 9.0)));
+    base += uSunColor * facet * pow(max(dot(n, Hv), 0.0), 40.0) * 1.6;
     gl_FragColor = vec4(base, 1.0);
     #include <fog_fragment>
   }
@@ -101,13 +127,15 @@ export function Terrain() {
   const mat = useMemo(() => new ShaderMaterial({
     vertexShader: vertexShader.replace('__HEIGHT__', heightGLSL),
     fragmentShader,
-    side: DoubleSide,
+    // Camera is clamped above the sand — nothing ever sees the underside.
+    side: FrontSide,
     fog: true,
     uniforms: UniformsUtils.merge([
       UniformsLib.fog,
       {
         uTime: { value: 0 },
         uTimeF: { value: 0 },
+        uCloudShadow: { value: 0.5 },
         uDune: { value: 0.8 },
         uCanyon: { value: 0 },
         uColorA: { value: new Color('#d6a065') },
@@ -130,6 +158,7 @@ export function Terrain() {
     const nextCanyon = next.id === 'canyon' || next.id === 'overlook' ? 1 : 0;
     u.uDune.value = lerp(duneAmt(cur.id), duneAmt(next.id), k);
     u.uCanyon.value = lerp(canyon, nextCanyon, k);
+    u.uCloudShadow.value = lerp(skyClouds(cur.id), skyClouds(next.id), k);
     u.uSunDir.value.set(cur.sunPos[0], Math.max(6, cur.sunPos[1]), cur.sunPos[2]).normalize();
     u.uSunColor.value.set(cur.sunColor);
   });

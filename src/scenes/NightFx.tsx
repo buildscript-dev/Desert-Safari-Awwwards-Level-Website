@@ -113,6 +113,13 @@ export function NightFx() {
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
     const blendNight = lerp(cur.id === 'night' ? 1 : 0, next.id === 'night' ? 1 : 0, k);
+    // Fully hide (not just alpha-0) during the day — no draw calls, no
+    // meteor bookkeeping for ~90% of the journey.
+    const on = blendNight > 0.001;
+    if (starsRef.current) starsRef.current.visible = on;
+    if (ffRef.current) ffRef.current.visible = on;
+    meteorRefs.current.forEach(m => { if (m) m.visible = on; });
+    if (!on) return;
     starMat.uniforms.uTime.value = state.clock.elapsedTime;
     fireflyMat.uniforms.uTime.value = state.clock.elapsedTime;
     fireflyMat.uniforms.uOpacity.value = blendNight;

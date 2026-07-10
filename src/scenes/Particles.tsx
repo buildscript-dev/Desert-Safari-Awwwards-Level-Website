@@ -3,7 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, BufferGeometry, BufferAttribute, ShaderMaterial } from 'three';
-import { sampleScenes, lerp, sceneBlend } from './timeline';
+import { sampleScenes, lerp, sceneBlend, gust } from './timeline';
 import { SCROLL } from './ScrollTimeline';
 
 const COUNT = 1200;
@@ -94,7 +94,7 @@ export function Particles() {
       lerp(cur.windDir[1], next.windDir[1], k),
       lerp(cur.windDir[2], next.windDir[2], k),
     ];
-    u.uSpeed.value = lerp(cur.windSpeed, next.windSpeed, k) * 1.6;
+    u.uSpeed.value = lerp(cur.windSpeed, next.windSpeed, k) * 1.6 * gust(state.clock.elapsedTime);
     // Toned down so the storm never hides the mountains.
     const dust = lerp(cur.dust, next.dust, k);
     u.uOpacity.value = dust * 0.5;

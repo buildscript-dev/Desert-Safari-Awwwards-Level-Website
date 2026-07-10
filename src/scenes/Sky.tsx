@@ -42,11 +42,13 @@ const fragment = /* glsl */`
     // Below the horizon fade softly into a lit ground-haze, never to black.
     sky = mix(uBottom, sky, smoothstep(0.42, 0.54, h));
 
-    // Sun: soft disc + wide warm halo hugging the horizon.
+    // Sun: soft disc + wide warm halo hugging the horizon. At night the same
+    // disc is the moon — mottled with noise so it reads as maria, not a lamp.
     float sd = max(dot(vDir, normalize(uSunDir)), 0.0);
     float disc = smoothstep(0.9985 - uSunSize, 0.9985, sd);
     float halo = pow(sd, 24.0) * 0.5 + pow(sd, 6.0) * 0.18;
-    sky += uSunColor * (disc * 1.4 + halo);
+    float mottle = 1.0 - uStars * 0.45 * fbm(vDir.xy * 60.0 + vDir.z * 30.0);
+    sky += uSunColor * (disc * 1.4 * mottle + halo);
 
     // Drifting cloud banks — planar-projected FBM above the horizon,
     // lit warm on the sun side.
@@ -66,6 +68,12 @@ const fragment = /* glsl */`
       float d = length(f - sp);
       float star = step(0.994, s) * smoothstep(0.18, 0.0, d) * (0.4 + 0.6 * hash(g + 3.0));
       sky += vec3(0.9, 0.95, 1.0) * star * uStars;
+
+      // Milky Way — a tilted luminous band with FBM structure and dust lanes.
+      float band = pow(max(0.0, 1.0 - abs(dot(vDir, normalize(vec3(0.55, 0.2, -0.8)))) * 2.1), 2.0);
+      float mw = fbm(vDir.xy * 6.0 + vDir.z * 3.0);
+      float lanes = smoothstep(0.3, 0.7, fbm(vDir.xy * 11.0 - vDir.z * 5.0));
+      sky += vec3(0.5, 0.56, 0.72) * band * (0.25 + 0.75 * mw) * (1.0 - lanes * 0.6) * 0.22 * uStars;
     }
     gl_FragColor = vec4(sky, 1.0);
   }
@@ -95,7 +103,7 @@ const skyBot = (id: string) => {
   if (id === 'night') return new Color('#0a0d18');
   return skyHorz(id).multiplyScalar(0.62);
 };
-const skyClouds = (id: string) => {
+export const skyClouds = (id: string) => {
   if (id === 'sunrise') return 0.75;
   if (id === 'dunes') return 0.5;
   if (id === 'road') return 0.35;

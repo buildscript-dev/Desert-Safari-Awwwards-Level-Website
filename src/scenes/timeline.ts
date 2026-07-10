@@ -178,6 +178,11 @@ export const lerpV3 = (a: [number, number, number], b: [number, number, number],
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+// Wind gusts — two incommensurate sines so the breeze breathes and surges
+// instead of blowing at constant force. Shared by dust, tumbleweeds, embers.
+export const gust = (t: number) =>
+  0.72 + 0.28 * (Math.sin(t * 0.9) * 0.6 + Math.sin(t * 0.23 + 2.0) * 0.4);
+
 // Jump the page scroll to a given scene's start (used by chapter navigation).
 export function jumpToScene(id: SceneId) {
   if (typeof window === 'undefined') return;

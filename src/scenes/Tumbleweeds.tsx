@@ -8,7 +8,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Group, Vector3, Quaternion } from 'three';
 import { terrainHeight, currentDune } from '@/lib/terrain';
-import { sampleScenes, sceneBlend, lerp } from './timeline';
+import { sampleScenes, sceneBlend, lerp, gust } from './timeline';
 import { SCROLL } from './ScrollTimeline';
 
 const COUNT = 3;
@@ -37,12 +37,14 @@ export function Tumbleweeds() {
     const step = Math.min(dt, 0.05);
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
-    const windSpeed = lerp(cur.windSpeed, next.windSpeed, k);
+    const baseWind = lerp(cur.windSpeed, next.windSpeed, k);
+    const windSpeed = baseWind * gust(state.clock.elapsedTime);
     const wx = lerp(cur.windDir[0], next.windDir[0], k);
     const wz = lerp(cur.windDir[2], next.windDir[2], k);
     const cam = state.camera.position;
     const dune = currentDune(SCROLL.progress);
-    const show = windSpeed > 0.15;
+    // Visibility from the un-gusted wind — a lull shouldn't blink them out.
+    const show = baseWind > 0.15;
 
     weeds.current.forEach((w, i) => {
       const mesh = refs.current[i];

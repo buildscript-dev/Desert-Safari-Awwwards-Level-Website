@@ -19,10 +19,12 @@ const SPACING = 8;
 
 // Slight herd variety.
 const COATS = ['#a97e50', '#b58a5a', '#9c744a', '#c09668', '#a3794e'];
+const VISIBLE_IN = ['sunrise', 'dunes', 'road'];
 
 function Camel({ index }: { index: number }) {
   const root = useRef<Group>(null!);
   const legs = useRef<Group[]>([]);
+  const knees = useRef<Group[]>([]);
   const neck = useRef<Group>(null!);
   const tail = useRef<Mesh>(null!);
   const phase = index * 1.7;
@@ -32,6 +34,10 @@ function Camel({ index }: { index: number }) {
   const darkMat = useMemo(() => new MeshStandardMaterial({ color: '#6e5233', roughness: 0.95 }), []);
 
   useFrame((state) => {
+    // Herd only walks the open-desert chapters — skip all the terrain math
+    // (5 camels × 3 height samples) when the parent group is hidden.
+    const { cur } = sampleScenes(SCROLL.progress);
+    if (!VISIBLE_IN.includes(cur.id)) return;
     const t = state.clock.elapsedTime;
     const dune = currentDune(SCROLL.progress);
     const x = ((t * SPEED + index * SPACING) % 120) - 60;
@@ -50,7 +56,12 @@ function Camel({ index }: { index: number }) {
       if (!leg) return;
       const side = i % 2 === 0 ? 1 : -1;
       const pair = i < 2 ? 1 : -1;
-      leg.rotation.x = Math.sin(t * 2.6 + phase + (side * pair > 0 ? 0 : Math.PI)) * 0.38;
+      const swing = Math.sin(t * 2.6 + phase + (side * pair > 0 ? 0 : Math.PI));
+      leg.rotation.x = swing * 0.38;
+      // Knee folds as the leg swings forward, straightens planted — the
+      // stiff-stilt walk was the biggest "toy" tell.
+      const knee = knees.current[i];
+      if (knee) knee.rotation.x = Math.max(0, swing) * 0.55;
     });
     // Neck nods with the stride, head scans the horizon now and then;
     // tail swats lazily off-beat. Rigid necks read as toys.
@@ -109,9 +120,12 @@ function Camel({ index }: { index: number }) {
           <mesh material={mat} position={[0, -0.7, 0]}>
             <cylinderGeometry args={[0.085, 0.06, 1.4, 6]} />
           </mesh>
-          <mesh material={darkMat} position={[0, -1.75, 0]}>
-            <cylinderGeometry args={[0.06, 0.075, 0.75, 6]} />
-          </mesh>
+          {/* lower leg pivots at the knee, not its own center */}
+          <group position={[0, -1.4, 0]} ref={(el) => { if (el) knees.current[i] = el; }}>
+            <mesh material={darkMat} position={[0, -0.35, 0]}>
+              <cylinderGeometry args={[0.06, 0.075, 0.75, 6]} />
+            </mesh>
+          </group>
         </group>
       ))}
     </group>
@@ -124,7 +138,7 @@ export function Camels() {
     // Caravan lives in the open-desert chapters; hidden by visibility,
     // never opacity (no transparency flicker).
     const { cur } = sampleScenes(SCROLL.progress);
-    const show = ['sunrise', 'dunes', 'road'].includes(cur.id);
+    const show = VISIBLE_IN.includes(cur.id);
     if (wrap.current) wrap.current.visible = show;
   });
   return (
