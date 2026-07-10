@@ -1,9 +1,13 @@
 // Camera Controller — drone-like cinematic path through the timeline.
+// Position and gaze ride ONE global centripetal Catmull-Rom spline through
+// every chapter key: the old piecewise lerp braked to zero velocity at each
+// key and turned corners only temporal smoothing could hide. Centripetal
+// tangents never overshoot, so the path still threads the gate dead-center.
 'use client';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Vector3 } from 'three';
-import { sampleScenes, lerp, lerpV3 } from './timeline';
+import { Vector3, CatmullRomCurve3 } from 'three';
+import { SCENES, sampleScenes, lerp } from './timeline';
 import { SCROLL } from './ScrollTimeline';
 
 import { terrainHeight } from '@/lib/terrain';
@@ -11,28 +15,63 @@ import { terrainHeight } from '@/lib/terrain';
 const _pos = new Vector3();
 const _look = new Vector3();
 
+// Dedupe chained keys (chapter N's last key often equals N+1's first) and
+// remember which spline index each chapter starts/ends on.
+function buildCurve(pick: (k: { pos: number[]; look: number[] }) => number[]) {
+  const pts: Vector3[] = [];
+  const idx: [number, number][] = [];
+  const push = (v: number[]) => {
+    const last = pts[pts.length - 1];
+    if (last && last.x === v[0] && last.y === v[1] && last.z === v[2]) return pts.length - 1;
+    pts.push(new Vector3(v[0], v[1], v[2]));
+    return pts.length - 1;
+  };
+  for (const s of SCENES) {
+    const ia = push(pick(s.camera[0]));
+    const ib = push(pick(s.camera[1]));
+    idx.push([ia, ib]);
+  }
+  return { curve: new CatmullRomCurve3(pts, false, 'centripetal'), idx, n: pts.length };
+}
+
 export function CameraController() {
   const { camera } = useThree();
   const lookSmoothed = useRef(new Vector3(0, 6, -10));
   const velSmoothed = useRef(0);
+  const rig = useMemo(() => ({
+    pos: buildCurve(k => k.pos),
+    look: buildCurve(k => k.look),
+  }), []);
 
   useFrame((state, dt) => {
     const p = SCROLL.progress;
-    const { cur, next, local } = sampleScenes(p);
+    const { cur, next, local, idx } = sampleScenes(p);
     const a = cur.camera[0];
     const b = cur.camera[1];
-    const ease = local * local * (3 - 2 * local);
 
-    let pos: Vector3, look: Vector3, fov: number, roll: number;
+    // Spline parameter: ride this chapter's segment linearly (constant speed
+    // through the curve — banking, never braking), and when the next chapter
+    // starts on a different key, bridge to it over the last 20%.
+    const seg = (c: { idx: [number, number][]; n: number }) => {
+      const [ia, ib] = c.idx[idx];
+      const nextIa = idx + 1 < c.idx.length ? c.idx[idx + 1][0] : ib;
+      let u: number;
+      if (nextIa !== ib && local > 0.8) u = ib + (nextIa - ib) * ((local - 0.8) / 0.2);
+      else if (nextIa !== ib) u = ia + (ib - ia) * (local / 0.8);
+      else u = ia + (ib - ia) * local;
+      return Math.max(0, Math.min(1, u / (c.n - 1)));
+    };
+    const pos = rig.pos.curve.getPoint(seg(rig.pos), _pos);
+    const look = rig.look.curve.getPoint(seg(rig.look), _look);
+
+    // Scalars keep the simple per-chapter blend.
+    const ease = local * local * (3 - 2 * local);
+    let fov: number, roll: number;
     if (local > 0.8 && next !== cur) {
       const k = (local - 0.8) / 0.2;
-      pos = lerpV3(b.pos, next.camera[0].pos, k);
-      look = lerpV3(b.look, next.camera[0].look, k);
       fov = lerp(b.fov, next.camera[0].fov, k);
       roll = lerp(b.roll, next.camera[0].roll, k);
     } else {
-      pos = lerpV3(a.pos, b.pos, ease);
-      look = lerpV3(a.look, b.look, ease);
       fov = lerp(a.fov, b.fov, ease);
       roll = lerp(a.roll, b.roll, ease);
     }
