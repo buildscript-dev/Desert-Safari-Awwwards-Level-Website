@@ -13,7 +13,11 @@ export const SCROLL = {
   mouse: { x: 0, y: 0 },
   loaded: false,
   auto: false,
+  reducedMotion: false,
 };
+if (typeof window !== 'undefined') {
+  SCROLL.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 // Cinematic autopilot: after IDLE_AFTER seconds without input the journey
 // plays itself — one full sunrise-to-night pass every LOOP_SECONDS (14 min),
@@ -49,7 +53,7 @@ export function useScrollWiring() {
     let raf = requestAnimationFrame(function step(now: number) {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      if ((now - lastInput) / 1000 > IDLE_AFTER) {
+      if (!SCROLL.reducedMotion && (now - lastInput) / 1000 > IDLE_AFTER) {
         SCROLL.auto = true;
         const max = document.documentElement.scrollHeight - window.innerHeight;
         // Cinematic pacing: linger mid-chapter while the text is up, move

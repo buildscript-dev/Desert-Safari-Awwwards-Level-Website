@@ -41,7 +41,7 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
         >
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
           <motion.div
-            className="relative w-full max-w-md rounded-2xl glass border border-white/15 p-7 text-white shadow-2xl"
+            className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl glass border border-white/15 p-7 text-white shadow-2xl"
             initial={{ y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 20, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 260, damping: 26 }}
           >

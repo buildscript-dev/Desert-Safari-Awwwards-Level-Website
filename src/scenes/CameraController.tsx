@@ -55,14 +55,17 @@ export function CameraController() {
 
     // Deterministic handheld drift everywhere — a locked-off tripod reads
     // as a still render, two incommensurate sines read as a drone hovering.
+    // Respect prefers-reduced-motion: no involuntary camera movement.
     const t = state.clock.elapsedTime;
-    pos.x += Math.sin(t * 0.9 + 2.0) * 0.05;
-    pos.y += Math.sin(t * 1.13) * 0.04;
-    look.y += Math.sin(t * 0.77 + 1.0) * 0.03;
-    // Stronger sway on the road — random jitter read as flicker.
-    if (cur.id === 'road') {
-      pos.x += Math.sin(t * 1.8) * 0.12;
-      pos.y += Math.sin(t * 2.3 + 1.7) * 0.08;
+    if (!SCROLL.reducedMotion) {
+      pos.x += Math.sin(t * 0.9 + 2.0) * 0.05;
+      pos.y += Math.sin(t * 1.13) * 0.04;
+      look.y += Math.sin(t * 0.77 + 1.0) * 0.03;
+      // Stronger sway on the road — random jitter read as flicker.
+      if (cur.id === 'road') {
+        pos.x += Math.sin(t * 1.8) * 0.12;
+        pos.y += Math.sin(t * 2.3 + 1.7) * 0.08;
+      }
     }
 
     // Speed kick: fast scrolling widens the FOV slightly and banks the

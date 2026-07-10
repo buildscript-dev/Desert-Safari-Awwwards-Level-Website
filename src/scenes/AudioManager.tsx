@@ -111,9 +111,19 @@ export function AudioController() {
     const onFirst = () => { start(); window.removeEventListener('pointerdown', onFirst); window.removeEventListener('keydown', onFirst); };
     window.addEventListener('pointerdown', onFirst);
     window.addEventListener('keydown', onFirst);
+    // Silence when the tab is hidden — a background tab droning wind is
+    // how people find the mute-tab button, not the site again.
+    const onVis = () => {
+      const ctx = ctxRef.current;
+      if (!ctx) return;
+      if (document.hidden) ctx.suspend();
+      else ctx.resume();
+    };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('pointerdown', onFirst);
       window.removeEventListener('keydown', onFirst);
+      document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
 

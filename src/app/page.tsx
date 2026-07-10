@@ -47,6 +47,18 @@ export default function Page() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('none');
 
+  // Escape closes whatever chrome is open — modals and panels alike.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setPanel('none');
+      setAuthOpen(false);
+      setBookingOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (cursorRef.current) {
