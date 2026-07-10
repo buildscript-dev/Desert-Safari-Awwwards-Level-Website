@@ -1,0 +1,67 @@
+// Camera Controller — drone-like cinematic path through the timeline.
+'use client';
+import { useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Vector3 } from 'three';
+import { sampleScenes, lerp, lerpV3 } from './timeline';
+import { SCROLL } from './ScrollTimeline';
+
+import { terrainHeight } from '@/lib/terrain';
+
+const _pos = new Vector3();
+const _look = new Vector3();
+
+export function CameraController() {
+  const { camera } = useThree();
+  const lookSmoothed = useRef(new Vector3(0, 6, -10));
+
+  useFrame((state, dt) => {
+    const p = SCROLL.progress;
+    const { cur, next, local } = sampleScenes(p);
+    const a = cur.camera[0];
+    const b = cur.camera[1];
+    const ease = local * local * (3 - 2 * local);
+
+    let pos: Vector3, look: Vector3, fov: number, roll: number;
+    if (local > 0.8 && next !== cur) {
+      const k = (local - 0.8) / 0.2;
+      pos = lerpV3(b.pos, next.camera[0].pos, k);
+      look = lerpV3(b.look, next.camera[0].look, k);
+      fov = lerp(b.fov, next.camera[0].fov, k);
+      roll = lerp(b.roll, next.camera[0].roll, k);
+    } else {
+      pos = lerpV3(a.pos, b.pos, ease);
+      look = lerpV3(a.look, b.look, ease);
+      fov = lerp(a.fov, b.fov, ease);
+      roll = lerp(a.roll, b.roll, ease);
+    }
+
+    // Mouse parallax — position drift plus a subtle look-around so the
+    // world responds to the cursor everywhere, not just at the edges.
+    const mx = SCROLL.mouse.x * 1.4;
+    const my = SCROLL.mouse.y * 0.7;
+    pos.x += mx;
+    pos.y += my;
+    look.x += SCROLL.mouse.x * 2.5;
+    look.y += SCROLL.mouse.y * 1.2;
+
+    // Gentle deterministic sway on the road — random jitter read as flicker.
+    if (cur.id === 'road') {
+      const t = state.clock.elapsedTime;
+      pos.x += Math.sin(t * 1.8) * 0.12;
+      pos.y += Math.sin(t * 2.3 + 1.7) * 0.08;
+    }
+
+    // Never sink into the dunes — clamp above the (worst-case) sand height.
+    pos.y = Math.max(pos.y, terrainHeight(pos.x, pos.z) + 3);
+
+    camera.position.lerp(pos, 1 - Math.exp(-dt * 4));
+    lookSmoothed.current.lerp(look, 1 - Math.exp(-dt * 3));
+    camera.lookAt(lookSmoothed.current);
+    camera.rotation.z += roll * 0.05;
+    if ('fov' in camera) (camera as any).fov = fov;
+    (camera as any).updateProjectionMatrix?.();
+  });
+
+  return null;
+}
