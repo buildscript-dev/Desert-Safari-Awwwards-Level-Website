@@ -49,7 +49,7 @@ export function World() {
   const [dpr, setDpr] = useState<number | [number, number]>([1, 1.5]);
   return (
     <Canvas
-      shadows
+      shadows="soft"
       dpr={dpr}
       // MSAA is wasted under EffectComposer (it renders offscreen) — skip it.
       gl={{ antialias: false, powerPreference: 'high-performance' }}

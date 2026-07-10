@@ -23,6 +23,7 @@ const fragment = /* glsl */`
   uniform float uSunSize;
   uniform float uStars;
   uniform float uClouds;
+  uniform float uDawn;
   uniform float uTime;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise2(vec2 p){
@@ -50,6 +51,16 @@ const fragment = /* glsl */`
     float halo = pow(sd, 24.0) * 0.5 + pow(sd, 6.0) * 0.18;
     halo *= mix(1.0, 0.06, uStars);
     sky += uSunColor * (disc * mix(1.4, 0.55, uStars) + halo);
+    // Dawn sun — "First Light" opens with the lighting sun behind the lens,
+    // so the visible sunrise is drawn independently (the moon trick): a low
+    // molten disc ahead-left with a wide warm bloom hugging the horizon.
+    if (uDawn > 0.001) {
+      float dd = max(dot(vDir, normalize(vec3(-0.35, 0.12, -1.0))), 0.0);
+      float ddisc = smoothstep(0.9992, 0.9998, dd);
+      float dglow = pow(dd, 40.0) * 0.5 + pow(dd, 8.0) * 0.2;
+      sky += vec3(1.0, 0.55, 0.28) * (ddisc * 0.9 + dglow) * uDawn;
+    }
+
     if (uStars > 0.0) {
       // Moon: fixed low in the north-east of the night camera's view, with
       // maria mottling and a tight glow kept under the bloom threshold.
@@ -146,6 +157,7 @@ export function Sky() {
       uSunSize: { value: 0.055 },
       uStars: { value: 0 },
       uClouds: { value: 0.6 },
+      uDawn: { value: 0 },
     },
   }), []);
   const geo = useMemo(() => new SphereGeometry(500, 32, 16), []);
@@ -166,6 +178,7 @@ export function Sky() {
     mat.uniforms.uSunColor.value.copy(_sun.set(cur.sunColor)).lerp(_sun.set(next.sunColor), k);
     const stars = (cur.id === 'night' ? 1 : 0) * (1 - k) + (next.id === 'night' ? 1 : 0) * k;
     mat.uniforms.uStars.value = stars;
+    mat.uniforms.uDawn.value = (cur.id === 'sunrise' ? 1 : 0) * (1 - k) + (next.id === 'sunrise' ? 1 : 0) * k;
     // The disc shrinks into a crisp moon as night falls.
     mat.uniforms.uSunSize.value = 0.055 - 0.032 * stars;
     mat.uniforms.uClouds.value = a.clouds * (1 - k) + b.clouds * k;
