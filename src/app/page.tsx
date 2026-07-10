@@ -11,6 +11,35 @@ import { ChapterNav, JournalPanel, NewsletterBar } from '@/components/SidePanels
 
 type Panel = 'none' | 'chapters' | 'journal' | 'newsletter';
 
+// Black curtain for the autopilot's loop point: snaps opaque the instant the
+// journey wraps (hiding the fast scrub-rewind), holds a beat, then dawn
+// fades in — reads as a film cut, not a glitch.
+function LoopFade() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const onLoop = () => {
+      if (!el) return;
+      el.style.transition = 'none';
+      el.style.opacity = '1';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.transition = 'opacity 1.8s ease 0.5s';
+        el.style.opacity = '0';
+      }));
+    };
+    window.addEventListener('sirocco:loop', onLoop);
+    return () => window.removeEventListener('sirocco:loop', onLoop);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="fixed inset-0 z-[150] bg-black pointer-events-none"
+      style={{ opacity: 0 }}
+      aria-hidden="true"
+    />
+  );
+}
+
 export default function Page() {
   useScrollWiring();
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -65,6 +94,9 @@ export default function Page() {
 
       {/* Scroll driver: tall sentinel so ScrollTrigger can measure full journey */}
       <div id="scroll-container" aria-hidden="true" />
+
+      {/* Autopilot loop curtain — cut to black at night's end, dawn fades in */}
+      <LoopFade />
 
       {/* Custom cursor */}
       <div

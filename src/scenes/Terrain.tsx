@@ -2,41 +2,25 @@
 'use client';
 import { useMemo } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { Color, PlaneGeometry, ShaderMaterial, FrontSide, UniformsUtils, UniformsLib, Vector3, TextureLoader, RepeatWrapping, SRGBColorSpace } from 'three';
+import { Color, PlaneGeometry, ShaderMaterial, FrontSide, UniformsUtils, UniformsLib, Vector3, TextureLoader, RepeatWrapping, SRGBColorSpace, BufferAttribute } from 'three';
 import { sampleScenes, sceneBlend, lerp } from './timeline';
 import { SCROLL } from './ScrollTimeline';
 import { skyClouds } from './Sky';
 
-// Height function shared by position + analytic normal (finite differences).
-const heightGLSL = /* glsl */`
-  uniform float uTime;
-  uniform float uDune;
-  uniform float uCanyon;
-  float H(vec2 p) {
-    float h = 0.0;
-    // Primary seif ridges — sharp crests, soft bellies (1-|sin| profile),
-    // meandering via a domain warp so rows never read as stripes. STATIC:
-    // real dunes don't slide, and props ground-snap against this exact shape.
-    float warp = sin(p.y * 0.018) * 1.8 + sin(p.y * 0.007) * 3.0;
-    float ridge = 1.0 - abs(sin(p.x * 0.042 + warp));
-    h += pow(ridge, 1.7) * 7.5 * uDune;
-    // Secondary crossing dunes, different direction + frequency.
-    float r2 = 1.0 - abs(sin(p.x * 0.016 - p.y * 0.011 + 2.7));
-    h += pow(r2, 2.0) * 4.5 * uDune;
-    // Canyon walls rise at the flanks when active.
-    h += smoothstep(40.0, 80.0, abs(p.x)) * 25.0 * uCanyon;
-    // Gentle base undulation everywhere.
-    h += sin(p.x * 0.05) * sin(p.y * 0.035) * 2.0;
-    // Fine wind ripples.
-    h += sin(p.x * 0.6 + p.y * 0.22) * 0.25 * uDune;
-    return h;
-  }
-`;
-
+// The height field is exactly linear in uDune and uCanyon:
+//   H = A(p)·uDune + B(p)·uCanyon + C(p)
+// so A, B, C and their finite-difference gradients are baked ONCE into
+// vertex attributes at init. The GPU then does two multiply-adds per vertex
+// instead of ~30 trig calls, three times, every frame. Same math as the JS
+// mirror in src/lib/terrain.ts — keep them in sync.
 const vertexShader = /* glsl */`
   #include <fog_pars_vertex>
-  ${'' /* height uniforms come from heightGLSL below */}
-  __HEIGHT__
+  uniform float uDune;
+  uniform float uCanyon;
+  attribute vec3 aH;   // A, B, C height components
+  attribute vec2 aGA;  // dA/dx, dA/dy (forward diff, e = 1.5)
+  attribute vec2 aGB;
+  attribute vec2 aGC;
   varying vec2 vUv;
   varying float vH;
   varying vec3 vNormalW;
@@ -44,14 +28,11 @@ const vertexShader = /* glsl */`
   void main() {
     vUv = uv;
     vec3 p = position;
-    float h = H(p.xy);
+    float h = aH.x * uDune + aH.y * uCanyon + aH.z;
     p.z += h;
     vH = h;
-    // Analytic normal via finite differences — smooth shading, no faceting.
-    float e = 1.5;
-    float hx = H(p.xy + vec2(e, 0.0));
-    float hy = H(p.xy + vec2(0.0, e));
-    vec3 nLocal = normalize(vec3(-(hx - h) / e, -(hy - h) / e, 1.0));
+    vec2 grad = aGA * uDune + aGB * uCanyon + aGC;
+    vec3 nLocal = normalize(vec3(-grad.x, -grad.y, 1.0));
     vNormalW = normalize(mat3(modelMatrix) * nLocal);
     vec4 worldPos = modelMatrix * vec4(p, 1.0);
     vWorldPos = worldPos.xyz;
@@ -96,7 +77,11 @@ const fragmentShader = /* glsl */`
     base *= mix(vec3(1.0), g1 * g2 * 3.4 * vec3(1.08, 1.0, 0.86), 0.55);
     // Soft sun shading — smooth normals, lifted shadow floor so the dark
     // side of a dune stays sand, not mud.
-    vec3 n = normalize(vNormalW);
+    // Micro-ripple shading: the wind writes fine ripples too small for the
+    // mesh — fake them by tilting the normal in ripple stripes. Reads as
+    // corduroy sand up close, disappears into the diffuse term far away.
+    float rip = sin(vWorldPos.x * 1.9 + vWorldPos.z * 0.7);
+    vec3 n = normalize(normalize(vNormalW) + vec3(rip * 0.09, 0.0, rip * 0.035));
     float diff = max(dot(n, normalize(uSunDir)), 0.0);
     base *= 0.48 + 0.65 * diff;
     base += uSunColor * pow(diff, 3.0) * 0.14;
@@ -116,8 +101,48 @@ const fragmentShader = /* glsl */`
 
 import { duneAmt } from '@/lib/terrain';
 
+// JS twins of the shader's height components (plane-local coords).
+const warpOf = (y: number) => Math.sin(y * 0.018) * 1.8 + Math.sin(y * 0.007) * 3.0;
+function compA(x: number, y: number) {
+  const ridge = 1 - Math.abs(Math.sin(x * 0.042 + warpOf(y)));
+  const r2 = 1 - Math.abs(Math.sin(x * 0.016 - y * 0.011 + 2.7));
+  return Math.pow(ridge, 1.7) * 7.5 + Math.pow(r2, 2.0) * 4.5 + Math.sin(x * 0.6 + y * 0.22) * 0.25;
+}
+function compB(x: number) {
+  const t = Math.max(0, Math.min(1, (Math.abs(x) - 40) / 40));
+  return t * t * (3 - 2 * t) * 25;
+}
+function compC(x: number, y: number) {
+  return Math.sin(x * 0.05) * Math.sin(y * 0.035) * 2.0;
+}
+
 export function Terrain() {
-  const geo = useMemo(() => new PlaneGeometry(400, 700, 220, 360), []);
+  const geo = useMemo(() => {
+    const g = new PlaneGeometry(400, 700, 220, 360);
+    const pos = g.getAttribute('position');
+    const n = pos.count;
+    const aH = new Float32Array(n * 3);
+    const aGA = new Float32Array(n * 2);
+    const aGB = new Float32Array(n * 2);
+    const aGC = new Float32Array(n * 2);
+    const e = 1.5; // must match the old shader's finite-difference step
+    for (let i = 0; i < n; i++) {
+      const x = pos.getX(i), y = pos.getY(i);
+      const a = compA(x, y), b = compB(x), c = compC(x, y);
+      aH[i * 3] = a; aH[i * 3 + 1] = b; aH[i * 3 + 2] = c;
+      aGA[i * 2] = (compA(x + e, y) - a) / e;
+      aGA[i * 2 + 1] = (compA(x, y + e) - a) / e;
+      aGB[i * 2] = (compB(x + e) - b) / e;
+      aGB[i * 2 + 1] = 0;
+      aGC[i * 2] = (compC(x + e, y) - c) / e;
+      aGC[i * 2 + 1] = (compC(x, y + e) - c) / e;
+    }
+    g.setAttribute('aH', new BufferAttribute(aH, 3));
+    g.setAttribute('aGA', new BufferAttribute(aGA, 2));
+    g.setAttribute('aGB', new BufferAttribute(aGB, 2));
+    g.setAttribute('aGC', new BufferAttribute(aGC, 2));
+    return g;
+  }, []);
   const sand = useLoader(TextureLoader, '/textures/aerial_sand_diff_1k.jpg');
   useMemo(() => {
     sand.colorSpace = SRGBColorSpace;
@@ -125,7 +150,7 @@ export function Terrain() {
     sand.anisotropy = 8;
   }, [sand]);
   const mat = useMemo(() => new ShaderMaterial({
-    vertexShader: vertexShader.replace('__HEIGHT__', heightGLSL),
+    vertexShader,
     fragmentShader,
     // Camera is clamped above the sand — nothing ever sees the underside.
     side: FrontSide,
@@ -133,7 +158,6 @@ export function Terrain() {
     uniforms: UniformsUtils.merge([
       UniformsLib.fog,
       {
-        uTime: { value: 0 },
         uTimeF: { value: 0 },
         uCloudShadow: { value: 0.5 },
         uDune: { value: 0.8 },
@@ -152,7 +176,6 @@ export function Terrain() {
     const { cur, next, local } = sampleScenes(SCROLL.progress);
     const k = sceneBlend(local);
     const u = mat.uniforms;
-    u.uTime.value = state.clock.elapsedTime;
     u.uTimeF.value = state.clock.elapsedTime;
     const canyon = cur.id === 'canyon' || cur.id === 'overlook' ? 1 : 0;
     const nextCanyon = next.id === 'canyon' || next.id === 'overlook' ? 1 : 0;

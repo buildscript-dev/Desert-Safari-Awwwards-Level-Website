@@ -52,8 +52,13 @@ export function useScrollWiring() {
         SCROLL.auto = true;
         const max = document.documentElement.scrollHeight - window.innerHeight;
         const next = window.scrollY + (max / LOOP_SECONDS) * dt;
-        // Wrap at the end — the 0.6s scrub reads as a quick rewind to dawn.
-        window.scrollTo(0, next >= max - 1 ? 0 : next);
+        if (next >= max - 1) {
+          // Film cut: black curtain hides the scrub rewinding to dawn.
+          window.dispatchEvent(new CustomEvent('sirocco:loop'));
+          window.scrollTo(0, 0);
+        } else {
+          window.scrollTo(0, next);
+        }
       }
       raf = requestAnimationFrame(step);
     });

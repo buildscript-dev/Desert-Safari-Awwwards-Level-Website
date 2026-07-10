@@ -58,10 +58,12 @@ export function CameraController() {
       pos.y += Math.sin(t * 2.3 + 1.7) * 0.08;
     }
 
-    // Speed kick: fast scrolling widens the FOV slightly — motion feel
-    // without motion blur. Smoothed so flicks don't pump the lens.
-    velSmoothed.current += (Math.min(5, Math.abs(SCROLL.velocity)) - velSmoothed.current) * Math.min(1, dt * 3);
-    fov += velSmoothed.current * 1.2;
+    // Speed kick: fast scrolling widens the FOV slightly and banks the
+    // camera into the motion — a body leaning forward, not a slide rail.
+    const vel = Math.max(-5, Math.min(5, SCROLL.velocity));
+    velSmoothed.current += (vel - velSmoothed.current) * Math.min(1, dt * 3);
+    fov += Math.abs(velSmoothed.current) * 1.2;
+    roll += velSmoothed.current * 0.25;
 
     // Never sink into the dunes — clamp above the (worst-case) sand height.
     pos.y = Math.max(pos.y, terrainHeight(pos.x, pos.z) + 3);
