@@ -33,6 +33,7 @@ export function AudioController() {
   const windGainRef = useRef<GainNode | null>(null);
   const windFilterRef = useRef<BiquadFilterNode | null>(null);
   const melodyBusRef = useRef<GainNode | null>(null);
+  const fbRef = useRef<GainNode | null>(null);
   const started = useRef(false);
   const nextNoteAt = useRef(0);
   const stepRef = useRef(3);
@@ -75,6 +76,7 @@ export function AudioController() {
     melody.connect(delay); delay.connect(delayLp); delayLp.connect(fb); fb.connect(delay);
     delayLp.connect(master);
     melodyBusRef.current = melody;
+    fbRef.current = fb;
 
     // --- Wind: looped noise through a drifting bandpass ---
     const len = ctx.sampleRate * 2;
@@ -140,6 +142,11 @@ export function AudioController() {
         // Pad follows the scene root (root + fifth), gently.
         padARef.current?.frequency.setTargetAtTime(root / 2, ctx.currentTime, 1.2);
         padBRef.current?.frequency.setTargetAtTime((root / 2) * 1.5, ctx.currentTime, 1.2);
+
+        // Stone walls echo: the melody's delay feedback deepens inside the
+        // gate and dries out under the open sky and at the still night camp.
+        const echo = cur.id === 'canyon' ? 0.52 : cur.id === 'night' ? 0.24 : 0.34;
+        fbRef.current?.gain.setTargetAtTime(echo, ctx.currentTime, 1.5);
 
         // Wind follows scene wind, plus a rush from travel speed — moving
         // fast through air should sound like it.

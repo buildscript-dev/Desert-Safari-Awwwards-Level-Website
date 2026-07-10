@@ -18,6 +18,7 @@ import { Camels } from './Camels';
 import { Campfire } from './Campfire';
 import { Tumbleweeds } from './Tumbleweeds';
 import { Spindrift } from './Spindrift';
+import { GodRays } from './GodRays';
 import { NightFx } from './NightFx';
 import { PostFX } from './PostFX';
 import { sampleScenes, sceneBlend, lerp } from './timeline';
@@ -88,6 +89,7 @@ export function World() {
         <Campfire />
         <Tumbleweeds />
         <Spindrift />
+        <GodRays />
         <Particles />
         <Birds />
         <NightFx />
