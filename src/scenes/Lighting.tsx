@@ -52,6 +52,8 @@ export function DynamicLighting() {
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
+        shadow-bias={-0.0004}
+        shadow-normalBias={2.5}
         shadow-camera-far={500}
         shadow-camera-left={-100}
         shadow-camera-right={100}

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
+import { sampleScenes } from './timeline';
 
 if (typeof window !== 'undefined') gsap.registerPlugin(ScrollTrigger);
 
@@ -51,7 +52,11 @@ export function useScrollWiring() {
       if ((now - lastInput) / 1000 > IDLE_AFTER) {
         SCROLL.auto = true;
         const max = document.documentElement.scrollHeight - window.innerHeight;
-        const next = window.scrollY + (max / LOOP_SECONDS) * dt;
+        // Cinematic pacing: linger mid-chapter while the text is up, move
+        // quicker through transitions. Averages ≈1× so the loop stays ~14min.
+        const { local } = sampleScenes(SCROLL.progress);
+        const pace = 1.25 - 0.5 * Math.sin(Math.PI * Math.max(0, Math.min(1, local)));
+        const next = window.scrollY + (max / LOOP_SECONDS) * pace * dt;
         if (next >= max - 1) {
           // Film cut: black curtain hides the scrub rewinding to dawn.
           window.dispatchEvent(new CustomEvent('sirocco:loop'));

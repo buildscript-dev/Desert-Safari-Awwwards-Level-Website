@@ -14,7 +14,9 @@ import { skyClouds } from './Sky';
 // instead of ~30 trig calls, three times, every frame. Same math as the JS
 // mirror in src/lib/terrain.ts — keep them in sync.
 const vertexShader = /* glsl */`
+  #include <common>
   #include <fog_pars_vertex>
+  #include <shadowmap_pars_vertex>
   uniform float uDune;
   uniform float uCanyon;
   attribute vec3 aH;   // A, B, C height components
@@ -34,15 +36,26 @@ const vertexShader = /* glsl */`
     vec2 grad = aGA * uDune + aGB * uCanyon + aGC;
     vec3 nLocal = normalize(vec3(-grad.x, -grad.y, 1.0));
     vNormalW = normalize(mat3(modelMatrix) * nLocal);
-    vec4 worldPos = modelMatrix * vec4(p, 1.0);
-    vWorldPos = worldPos.xyz;
-    vec4 mvPosition = viewMatrix * worldPos;
+    // Names the three.js shadow chunk expects:
+    vec3 objectNormal = nLocal;
+    vec3 transformedNormal = normalMatrix * objectNormal;
+    vec4 worldPosition = modelMatrix * vec4(p, 1.0);
+    vWorldPos = worldPosition.xyz;
+    vec4 mvPosition = viewMatrix * worldPosition;
     gl_Position = projectionMatrix * mvPosition;
+    #include <shadowmap_vertex>
     #include <fog_vertex>
   }
 `;
 const fragmentShader = /* glsl */`
+  #include <common>
+  #include <packing>
   #include <fog_pars_fragment>
+  #include <shadowmap_pars_fragment>
+  // three injects this bool only for built-in materials; the ground always
+  // receives, so pin it before the shadowmask chunk references it.
+  #define receiveShadow true
+  #include <shadowmask_pars_fragment>
   varying vec2 vUv;
   varying float vH;
   varying vec3 vNormalW;
@@ -83,8 +96,11 @@ const fragmentShader = /* glsl */`
     float rip = sin(vWorldPos.x * 1.9 + vWorldPos.z * 0.7);
     vec3 n = normalize(normalize(vNormalW) + vec3(rip * 0.09, 0.0, rip * 0.035));
     float diff = max(dot(n, normalize(uSunDir)), 0.0);
-    base *= 0.48 + 0.65 * diff;
-    base += uSunColor * pow(diff, 3.0) * 0.14;
+    // Cast shadows from camels/cacti/rocks land on the sand — shadowed
+    // texels fall to the ambient floor, never to black.
+    float sMask = getShadowMask();
+    base *= 0.48 + 0.65 * diff * sMask;
+    base += uSunColor * pow(diff, 3.0) * 0.14 * sMask;
     // Cloud shadows crawling over the dunes — same sky, seen from below.
     float cl = fbm(vWorldPos.xz * 0.008 + vec2(uTimeF * 0.01, 0.0));
     base *= 1.0 - smoothstep(0.5, 0.78, cl) * 0.22 * uCloudShadow;
@@ -93,7 +109,7 @@ const fragmentShader = /* glsl */`
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 Hv = normalize(V + normalize(uSunDir));
     float facet = step(0.9965, hash(floor(vWorldPos.xz * 9.0)));
-    base += uSunColor * facet * pow(max(dot(n, Hv), 0.0), 40.0) * 1.6;
+    base += uSunColor * facet * pow(max(dot(n, Hv), 0.0), 40.0) * 1.6 * sMask;
     gl_FragColor = vec4(base, 1.0);
     #include <fog_fragment>
   }
@@ -155,8 +171,11 @@ export function Terrain() {
     // Camera is clamped above the sand — nothing ever sees the underside.
     side: FrontSide,
     fog: true,
+    // lights:true wires the shadow-map uniforms getShadowMask() reads.
+    lights: true,
     uniforms: UniformsUtils.merge([
       UniformsLib.fog,
+      UniformsLib.lights,
       {
         uTimeF: { value: 0 },
         uCloudShadow: { value: 0.5 },

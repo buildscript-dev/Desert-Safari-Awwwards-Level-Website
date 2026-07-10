@@ -163,12 +163,18 @@ export const smoothstep = (a: number, b: number, t: number) => {
   return x * x * (3 - 2 * x);
 };
 
+// ~12 systems call this every frame with the same progress — memoize on p.
+let _sampleP = NaN;
+let _sample: { cur: SceneConfig; next: SceneConfig; local: number; idx: number };
 export function sampleScenes(p: number) {
+  if (p === _sampleP) return _sample;
   const cur = SCENES.find(s => p >= s.start && p < s.end) ?? SCENES[SCENES.length - 1];
   const idx = SCENES.indexOf(cur);
   const next = SCENES[Math.min(idx + 1, SCENES.length - 1)];
   const local = (p - cur.start) / (cur.end - cur.start);
-  return { cur, next, local, idx };
+  _sampleP = p;
+  _sample = { cur, next, local, idx };
+  return _sample;
 }
 
 // How much of the NEXT scene to blend in — long soft ramp over the back half
