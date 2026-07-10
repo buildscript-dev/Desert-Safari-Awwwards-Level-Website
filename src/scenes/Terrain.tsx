@@ -67,6 +67,8 @@ const fragmentShader = /* glsl */`
   uniform vec3 uSunColor;
   uniform float uTimeF;
   uniform float uCloudShadow;
+  uniform vec3 uFirePos;
+  uniform float uFire;
   uniform sampler2D uSandMap;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise2(vec2 p){
@@ -110,12 +112,21 @@ const fragmentShader = /* glsl */`
     vec3 Hv = normalize(V + normalize(uSunDir));
     float facet = step(0.9965, hash(floor(vWorldPos.xz * 9.0)));
     base += uSunColor * facet * pow(max(dot(n, Hv), 0.0), 40.0) * 1.6 * sMask;
+    // Campfire pool — the custom shader ignores three's point lights, so
+    // the night camp's glow is fed in directly: warm falloff, normal-aware.
+    if (uFire > 0.001) {
+      vec3 toFire = uFirePos - vWorldPos;
+      float fd = length(toFire);
+      float pool = uFire * exp(-fd * 0.16);
+      float facing = 0.35 + 0.65 * max(dot(n, normalize(toFire)), 0.0);
+      base += vec3(1.0, 0.52, 0.2) * pool * facing * 1.1;
+    }
     gl_FragColor = vec4(base, 1.0);
     #include <fog_fragment>
   }
 `;
 
-import { duneAmt } from '@/lib/terrain';
+import { duneAmt, terrainHeight, currentDune } from '@/lib/terrain';
 
 // JS twins of the shader's height components (plane-local coords).
 const warpOf = (y: number) => Math.sin(y * 0.018) * 1.8 + Math.sin(y * 0.007) * 3.0;
@@ -179,6 +190,8 @@ export function Terrain() {
       {
         uTimeF: { value: 0 },
         uCloudShadow: { value: 0.5 },
+        uFirePos: { value: new Vector3(6, 2, -352) },
+        uFire: { value: 0 },
         uDune: { value: 0.8 },
         uCanyon: { value: 0 },
         uColorA: { value: new Color('#d6a065') },
@@ -203,6 +216,17 @@ export function Terrain() {
     u.uCloudShadow.value = lerp(skyClouds(cur.id), skyClouds(next.id), k);
     u.uSunDir.value.set(cur.sunPos[0], Math.max(6, cur.sunPos[1]), cur.sunPos[2]).normalize();
     u.uSunColor.value.set(cur.sunColor);
+    // Fire pool: same night blend + flicker recipe as the Campfire itself,
+    // recomputed here (deterministic) instead of coupling the components.
+    const on = lerp(cur.id === 'night' ? 1 : 0, next.id === 'night' ? 1 : 0, k);
+    if (on > 0.001) {
+      const t = state.clock.elapsedTime;
+      const flick = 0.8 + Math.sin(t * 7.3) * 0.08 + Math.sin(t * 11.1) * 0.06 + Math.sin(t * 3.7) * 0.06;
+      u.uFire.value = on * flick;
+      u.uFirePos.value.y = terrainHeight(6, -352, currentDune(SCROLL.progress)) + 1.2;
+    } else {
+      u.uFire.value = 0;
+    }
   });
 
   return (

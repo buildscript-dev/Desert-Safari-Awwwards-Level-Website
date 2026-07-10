@@ -17,6 +17,7 @@ import { Vegetation } from './Vegetation';
 import { Camels } from './Camels';
 import { Campfire } from './Campfire';
 import { Tumbleweeds } from './Tumbleweeds';
+import { Spindrift } from './Spindrift';
 import { NightFx } from './NightFx';
 import { PostFX } from './PostFX';
 import { sampleScenes, sceneBlend, lerp } from './timeline';
@@ -71,6 +72,7 @@ export function World() {
         <Camels />
         <Campfire />
         <Tumbleweeds />
+        <Spindrift />
         <Particles />
         <Birds />
         <NightFx />
