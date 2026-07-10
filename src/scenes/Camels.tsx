@@ -14,7 +14,9 @@ import { SCROLL } from './ScrollTimeline';
 const CAMEL_COUNT = 5;
 // Close enough to feel the caravan from the first chapters.
 const TRAIL_Z = -48;
-const SPEED = 1.0;
+// Stride-matched: leg length × swing amplitude gives ~2.2 units per 2.42s
+// gait cycle — ground speed above stride/period makes hooves skate.
+const SPEED = 0.9;
 const SPACING = 8;
 
 // Slight herd variety.

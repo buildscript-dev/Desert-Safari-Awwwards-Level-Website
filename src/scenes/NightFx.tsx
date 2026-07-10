@@ -23,7 +23,7 @@ export function NightFx() {
   const meteorRefs = useRef<(Mesh | null)[]>([]);
   const meteors = useRef<MeteorState[]>(
     Array.from({ length: METEORS }, (_, i) => ({
-      next: 3 + i * 4, t0: -1, dur: 1, from: new Vector3(), dir: new Vector3(),
+      next: 4 + i * 9, t0: -1, dur: 1, from: new Vector3(), dir: new Vector3(),
     })),
   );
 
@@ -151,7 +151,9 @@ export function NightFx() {
       const k = (t - m.t0) / m.dur;
       if (k >= 1) {
         m.t0 = -1;
-        m.next = t + 3 + Math.random() * 8;
+        // A meteor every ~8s across the pool — rare enough to feel lucky,
+        // not an arcade background effect.
+        m.next = t + 12 + Math.random() * 25;
         mat.opacity = 0;
         return;
       }
